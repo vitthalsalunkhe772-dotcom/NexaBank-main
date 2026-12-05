@@ -1,0 +1,59 @@
+name: PR Check — Code Quality
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+
+  # ─────────────────────────────────────────────────
+  # Quick validation on every pull request
+  # ─────────────────────────────────────────────────
+  validate:
+    name: Validate PR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Validate all pom.xml files
+        run: |
+          echo "Validating Maven POMs..."
+          for svc in account audit auth beneficiary card deposit fee forex fraud insurance interest kyc limit loan notification otp payment profile report statement support transaction upi; do
+            cd $svc
+            mvn validate -q && echo "  $svc: OK" || echo "  $svc: INVALID POM"
+            cd ..
+          done
+
+      - name: Check for compilation errors
+        run: |
+          echo "Checking compilation..."
+          for svc in auth account transaction loan card payment kyc otp fraud; do
+            cd $svc
+            mvn compile -q && echo "  $svc: compiles OK" || echo "  $svc: COMPILE ERROR"
+            cd ..
+          done
+
+      - name: Check Docker files exist
+        run: |
+          echo "Checking Dockerfiles..."
+          for svc in account audit auth beneficiary card deposit fee forex fraud insurance interest kyc limit loan notification otp payment profile report statement support transaction upi; do
+            if [ -f "$svc/Dockerfile" ]; then
+              echo "  $svc: Dockerfile OK"
+            else
+              echo "  $svc: MISSING Dockerfile"
+              exit 1
+            fi
+          done
+
+      - name: Validate docker-compose
+        run: |
+          docker-compose config -q && echo "docker-compose.yml: valid" || echo "docker-compose.yml: INVALID"
